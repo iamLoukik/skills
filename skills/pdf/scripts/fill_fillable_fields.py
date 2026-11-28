@@ -46,7 +46,13 @@ def fill_pdf_fields(input_pdf_path: str, fields_json_path: str, output_pdf_path:
     for page, field_values in fields_by_page.items():
         writer.update_page_form_field_values(writer.pages[page - 1], field_values, auto_regenerate=False)
 
-    writer.set_need_appearances_writer(True)
+    # Radio and checkbox widgets already have explicit appearance states
+    # (/AS). Asking viewers to regenerate appearances can hide their selected
+    # state in some PDF renderers. Keep regeneration enabled for text-only forms.
+    has_button_fields = any(
+        field.get("type") in {"checkbox", "radio_group"} for field in field_info
+    )
+    writer.set_need_appearances_writer(not has_button_fields)
     
     with open(output_pdf_path, "wb") as f:
         writer.write(f)
