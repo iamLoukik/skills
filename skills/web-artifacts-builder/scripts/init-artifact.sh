@@ -3,6 +3,28 @@
 # Exit on error
 set -e
 
+# Check the project name before doing any setup work.
+if [ -z "${1:-}" ]; then
+  echo "❌ Usage: ./init-artifact.sh <project-name>"
+  exit 1
+fi
+
+PROJECT_NAME="$1"
+
+# Avoid create-vite interactive cancellation for an existing directory.
+if [ -e "$PROJECT_NAME" ] || [ -L "$PROJECT_NAME" ]; then
+  echo "❌ Error: target path '$PROJECT_NAME' already exists."
+  exit 1
+fi
+
+# Check for Node.js before trying to parse its version.
+if ! command -v node >/dev/null 2>&1; then
+  echo "❌ Error: Node.js 18 or higher is required, but node was not found on PATH."
+  echo "   Install Node.js 18 or higher and try again."
+  exit 1
+fi
+
+
 # Detect Node version
 NODE_VERSION=$(node -v | cut -d'v' -f2 | cut -d'.' -f1)
 
@@ -36,13 +58,6 @@ if ! command -v pnpm &> /dev/null; then
   npm install -g pnpm
 fi
 
-# Check if project name is provided
-if [ -z "$1" ]; then
-  echo "❌ Usage: ./create-react-shadcn-complete.sh <project-name>"
-  exit 1
-fi
-
-PROJECT_NAME="$1"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 COMPONENTS_TARBALL="$SCRIPT_DIR/shadcn-components.tar.gz"
 
@@ -57,6 +72,13 @@ echo "🚀 Creating new React + Vite project: $PROJECT_NAME"
 
 # Create new Vite project (always use latest create-vite, pin vite version later)
 pnpm create vite "$PROJECT_NAME" --template react-ts
+
+# create-vite can report cancellation while pnpm still exits successfully.
+if [ ! -f "$PROJECT_NAME/package.json" ] || [ ! -f "$PROJECT_NAME/index.html" ]; then
+  echo "❌ Error: Vite project creation did not complete for '$PROJECT_NAME'."
+  echo "   Expected package.json and index.html in the project directory."
+  exit 1
+fi
 
 # Navigate into project directory
 cd "$PROJECT_NAME"
